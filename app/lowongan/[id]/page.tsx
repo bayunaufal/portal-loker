@@ -18,7 +18,6 @@ import {
 import { supabase } from "../../../lib/supabase";
 import BrandLogo from "../../../components/BrandLogo";
 
-
 function formatGajiTampil(nilai: any): string {
   const str = String(nilai || "").trim();
   if (!str) return "Dirahasiakan";
@@ -28,7 +27,24 @@ function formatGajiTampil(nilai: any): string {
   return `Rp ${Number(angka).toLocaleString("id-ID")}`;
 }
 
-export default function DetailLowonganPage() {
+function HalamanMemuat() {
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div className="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+          <BrandLogo size={34} />
+        </div>
+      </header>
+      <main className="max-w-4xl mx-auto px-4 pt-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+          Memuat detail lowongan...
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function DetailLowonganContent() {
   const params = useParams();
   const router = useRouter();
   const idLowongan = Number(params?.id);
@@ -455,5 +471,13 @@ export default function DetailLowonganPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function DetailLowonganPage() {
+  return (
+    <Suspense fallback={<HalamanMemuat />}>
+      <DetailLowonganContent />
+    </Suspense>
   );
 }
