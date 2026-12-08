@@ -1,8 +1,9 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+
 import {
   ArrowLeft,
   Building2,
@@ -17,7 +18,6 @@ import {
 import { supabase } from "../../../lib/supabase";
 import BrandLogo from "../../../components/BrandLogo";
 
-export const dynamic = "force-dynamic";
 
 function formatGajiTampil(nilai: any): string {
   const str = String(nilai || "").trim();
