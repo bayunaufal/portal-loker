@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bgCareer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect width="64" height="64" rx="18" fill="url(#bgCareer)" />
+
+  
+  <path d="M25 20V16.5C25 14.567 26.567 13 28.5 13H35.5C37.433 13 39 14.567 39 16.5V20" fill="none" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round" />
+
+  
+  <rect x="14" y="20" width="36" height="27" rx="7" fill="#FFFFFF" />
+
+  
+  <path d="M14 31.5C26.5 35.5 37.5 35.5 50 31.5" fill="none" stroke="#DBEAFE" stroke-width="2.5" />
+
+  
+  <path d="M32 41V25M32 25L26.5 30.5M32 25L37.5 30.5" fill="none" stroke="url(#accentGrad)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
