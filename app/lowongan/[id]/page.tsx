@@ -17,6 +17,8 @@ import {
 import { supabase } from "../../../lib/supabase";
 import BrandLogo from "../../../components/BrandLogo";
 
+export const dynamic = "force-dynamic";
+
 function formatGajiTampil(nilai: any): string {
   const str = String(nilai || "").trim();
   if (!str) return "Dirahasiakan";
