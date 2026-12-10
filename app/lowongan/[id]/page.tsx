@@ -52,6 +52,7 @@ function DetailLowonganContent() {
   const [lowongan, setLowongan] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [sudahMelamar, setSudahMelamar] = useState(false);
+  const [sudahLogin, setSudahLogin] = useState(false);
 
   const [openModal, setOpenModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -61,16 +62,23 @@ function DetailLowonganContent() {
     nama_pelamar: "",
     email_pelamar: "",
     no_hp: "",
-    pendidikan: "SMK",
+    pendidikan: "",
     cv_url: "",
     catatan: "",
   });
 
   useEffect(() => {
     const nama =
-      typeof window !== "undefined" ? localStorage.getItem("pelamar_nama") || "" : "";
+      typeof window !== "undefined"
+        ? localStorage.getItem("pelamar_nama") || ""
+        : "";
     const email =
-      typeof window !== "undefined" ? localStorage.getItem("pelamar_email") || "" : "";
+      typeof window !== "undefined"
+        ? localStorage.getItem("pelamar_email") || ""
+        : "";
+
+    const loggedIn = Boolean(nama.trim() || email.trim());
+    setSudahLogin(loggedIn);
 
     setFormLamar((prev) => ({
       ...prev,
@@ -97,7 +105,9 @@ function DetailLowonganContent() {
     if (error || !data) return false;
 
     return data.some((row: any) => {
-      const emRow = String(row.email_pelamar || row.email || "").trim().toLowerCase();
+      const emRow = String(row.email_pelamar || row.email || "")
+        .trim()
+        .toLowerCase();
       const nmRow = String(row.nama_pelamar || "").trim().toLowerCase();
       return (emClean && emRow === emClean) || (nmClean && nmRow === nmClean);
     });
@@ -123,6 +133,28 @@ function DetailLowonganContent() {
     setLoading(false);
   }
 
+  function handleKlikLamarSekarang() {
+    const namaAktif =
+      (typeof window !== "undefined"
+        ? localStorage.getItem("pelamar_nama") || ""
+        : "") || formLamar.nama_pelamar;
+    const emailAktif =
+      (typeof window !== "undefined"
+        ? localStorage.getItem("pelamar_email") || ""
+        : "") || formLamar.email_pelamar;
+
+    const loggedIn = Boolean(namaAktif.trim() || emailAktif.trim());
+    setSudahLogin(loggedIn);
+
+    if (!loggedIn) {
+      router.push("/profile");
+      return;
+    }
+
+    setSuksesMsg("");
+    setOpenModal(true);
+  }
+
   async function handleKirimLamaran(e: React.FormEvent) {
     e.preventDefault();
     if (!lowongan) return;
@@ -133,6 +165,11 @@ function DetailLowonganContent() {
     const pendClean = formLamar.pendidikan.trim();
     const cvClean = formLamar.cv_url.trim();
     const catatanClean = formLamar.catatan.trim();
+
+    if (!namaClean && !emailClean) {
+      router.push("/profile");
+      return;
+    }
 
     setSubmitting(true);
 
@@ -201,6 +238,7 @@ function DetailLowonganContent() {
       localStorage.setItem("pelamar_email", emailClean);
     }
 
+    setSudahLogin(true);
     setSudahMelamar(true);
     setSuksesMsg(
       `Lamaran untuk posisi ${posisi} terkirim. Pesan otomatis sudah masuk ke Chat HRD.`
@@ -262,13 +300,10 @@ function DetailLowonganContent() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSuksesMsg("");
-                    setOpenModal(true);
-                  }}
+                  onClick={handleKlikLamarSekarang}
                   className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-3 rounded-xl transition cursor-pointer shrink-0"
                 >
-                  Lamar Sekarang
+                  {sudahLogin ? "Lamar Sekarang" : "Masuk untuk Melamar"}
                 </button>
               )}
             </div>
