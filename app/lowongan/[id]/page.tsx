@@ -62,7 +62,7 @@ function DetailLowonganContent() {
     nama_pelamar: "",
     email_pelamar: "",
     no_hp: "",
-    pendidikan: "",
+    pendidikan: "SMK",
     cv_url: "",
     catatan: "",
   });
@@ -82,17 +82,25 @@ function DetailLowonganContent() {
 
     setFormLamar((prev) => ({
       ...prev,
-      nama_pelamar: nama || prev.nama_pelamar,
-      email_pelamar: email || prev.email_pelamar,
+      nama_pelamar: nama,
+      email_pelamar: email,
     }));
 
+    if (!loggedIn) {
+      setSudahMelamar(false);
+    }
+
     if (idLowongan) {
-      muatDetailDanStatusLamaran(nama, email);
+      muatDetailDanStatusLamaran(nama, email, loggedIn);
     }
   }, [idLowongan]);
 
-  async function cekApakahSudahMelamar(nama: string, email: string) {
-    if (!idLowongan) return false;
+  async function cekApakahSudahMelamar(
+    nama: string,
+    email: string,
+    loggedIn: boolean
+  ) {
+    if (!loggedIn || !idLowongan) return false;
     const emClean = email.trim().toLowerCase();
     const nmClean = nama.trim().toLowerCase();
     if (!emClean && !nmClean) return false;
@@ -113,7 +121,11 @@ function DetailLowonganContent() {
     });
   }
 
-  async function muatDetailDanStatusLamaran(nama: string, email: string) {
+  async function muatDetailDanStatusLamaran(
+    nama: string,
+    email: string,
+    loggedIn: boolean
+  ) {
     setLoading(true);
     const [resLowongan, isApplied] = await Promise.all([
       supabase
@@ -123,30 +135,33 @@ function DetailLowonganContent() {
         )
         .eq("id_lowongan", idLowongan)
         .single(),
-      cekApakahSudahMelamar(nama, email),
+      loggedIn
+        ? cekApakahSudahMelamar(nama, email, true)
+        : Promise.resolve(false),
     ]);
 
     if (!resLowongan.error && resLowongan.data) {
       setLowongan(resLowongan.data);
     }
-    setSudahMelamar(isApplied);
+    setSudahMelamar(loggedIn ? isApplied : false);
     setLoading(false);
   }
 
   function handleKlikLamarSekarang() {
     const namaAktif =
-      (typeof window !== "undefined"
+      typeof window !== "undefined"
         ? localStorage.getItem("pelamar_nama") || ""
-        : "") || formLamar.nama_pelamar;
+        : "";
     const emailAktif =
-      (typeof window !== "undefined"
+      typeof window !== "undefined"
         ? localStorage.getItem("pelamar_email") || ""
-        : "") || formLamar.email_pelamar;
+        : "";
 
     const loggedIn = Boolean(namaAktif.trim() || emailAktif.trim());
     setSudahLogin(loggedIn);
 
     if (!loggedIn) {
+      setSudahMelamar(false);
       router.push("/profile");
       return;
     }
@@ -174,7 +189,7 @@ function DetailLowonganContent() {
     setSubmitting(true);
 
     // Cek ulang langsung ke database agar tidak bisa melamar 2x pada lowongan yang sama
-    const doubleApply = await cekApakahSudahMelamar(namaClean, emailClean);
+    const doubleApply = await cekApakahSudahMelamar(namaClean, emailClean, true);
     if (doubleApply) {
       setSudahMelamar(true);
       setSubmitting(false);
@@ -289,7 +304,7 @@ function DetailLowonganContent() {
                 </p>
               </div>
 
-              {sudahMelamar ? (
+              {sudahLogin && sudahMelamar ? (
                 <button
                   type="button"
                   disabled
