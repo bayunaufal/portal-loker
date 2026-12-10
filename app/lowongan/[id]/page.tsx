@@ -530,4 +530,4 @@ export default function DetailLowonganPage() {
       <DetailLowonganContent />
     </Suspense>
   );
-}
+};
