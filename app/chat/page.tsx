@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Send,
@@ -9,6 +9,7 @@ import {
   Briefcase,
   MessageSquare,
   User,
+  Lock,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
@@ -44,6 +45,7 @@ function adalahPengirimPelamar(pengirim: any): boolean {
 export default function PelamarChatPage() {
   const [namaPelamar, setNamaPelamar] = useState("");
   const [emailPelamar, setEmailPelamar] = useState("");
+  const [sudahCekSesi, setSudahCekSesi] = useState(false);
 
   const [lamaranList, setLamaranList] = useState<any[]>([]);
   const [pesanList, setPesanList] = useState<any[]>([]);
@@ -54,14 +56,119 @@ export default function PelamarChatPage() {
 
   const areaPesanRef = useRef<HTMLDivElement | null>(null);
 
+  const sudahLogin = Boolean(namaPelamar.trim() || emailPelamar.trim());
+
+  const muatChatPelamar = useCallback(
+    async (nama: string, email: string, tampilkanLoading = false) => {
+      const emClean = email.trim().toLowerCase();
+      const nmClean = nama.trim().toLowerCase();
+
+      if (!emClean && !nmClean) {
+        setLamaranList([]);
+        setPesanList([]);
+        setSelectedLowonganId("");
+        setLoading(false);
+        return;
+      }
+
+      if (tampilkanLoading) setLoading(true);
+
+      const [resLamaran, resPesan] = await Promise.all([
+        supabase
+          .from("lamaran")
+          .select("*, lowongan(id_lowongan, posisi, perusahaan(nama_perusahaan))")
+          .order("id_lamaran", { ascending: false }),
+        supabase.from("pesan_chat").select("*"),
+      ]);
+
+      const semuaLamaran = resLamaran.data || [];
+      const lamaranCocok = semuaLamaran.filter((l: any) => {
+        const emRow = String(l.email_pelamar || l.email || "")
+          .trim()
+          .toLowerCase();
+        const nmRow = String(l.nama_pelamar || "").trim().toLowerCase();
+        return (emClean && emRow === emClean) || (nmClean && nmRow === nmClean);
+      });
+
+      const semuaPesan = (resPesan.data || []).slice().sort((a: any, b: any) => {
+        const idA = Number(ambilIdChat(a) ?? 0);
+        const idB = Number(ambilIdChat(b) ?? 0);
+        if (idA && idB && idA !== idB) return idA - idB;
+        return (
+          new Date(ambilWaktuPesan(a) || 0).getTime() -
+          new Date(ambilWaktuPesan(b) || 0).getTime()
+        );
+      });
+
+      const pesanCocok = semuaPesan.filter((p: any) => {
+        const emP = String(p.email_pelamar || p.email || "")
+          .trim()
+          .toLowerCase();
+        const nmP = String(p.nama_pelamar || "").trim().toLowerCase();
+        const cocokEmail = emClean && emP === emClean;
+        const cocokNama = nmClean && nmP === nmClean;
+        if (cocokEmail || cocokNama) return true;
+
+        const idLow = String(p.id_lowongan ?? "");
+        return lamaranCocok.some((l: any) => String(l.id_lowongan ?? "") === idLow);
+      });
+
+      setLamaranList(lamaranCocok);
+      setPesanList(pesanCocok);
+
+      if (lamaranCocok.length > 0) {
+        setSelectedLowonganId(
+          (prev) => prev || String(lamaranCocok[0].id_lowongan)
+        );
+      } else if (pesanCocok.length > 0) {
+        setSelectedLowonganId(
+          (prev) => prev || String(pesanCocok[0].id_lowongan ?? "umum")
+        );
+      } else {
+        setSelectedLowonganId("");
+      }
+
+      if (tampilkanLoading) setLoading(false);
+    },
+    []
+  );
+
   useEffect(() => {
-    const nama =
-      typeof window !== "undefined" ? localStorage.getItem("pelamar_nama") || "" : "";
-    const email =
-      typeof window !== "undefined" ? localStorage.getItem("pelamar_email") || "" : "";
-    setNamaPelamar(nama);
-    setEmailPelamar(email);
-    muatChatPelamar(nama, email, true);
+    const sinkronSesi = () => {
+      const nama =
+        typeof window !== "undefined"
+          ? localStorage.getItem("pelamar_nama") || ""
+          : "";
+      const email =
+        typeof window !== "undefined"
+          ? localStorage.getItem("pelamar_email") || ""
+          : "";
+
+      setNamaPelamar(nama);
+      setEmailPelamar(email);
+      setSudahCekSesi(true);
+
+      if (!nama.trim() && !email.trim()) {
+        setLamaranList([]);
+        setPesanList([]);
+        setSelectedLowonganId("");
+        setLoading(false);
+        return;
+      }
+
+      muatChatPelamar(nama, email, true);
+    };
+
+    sinkronSesi();
+    window.addEventListener("storage", sinkronSesi);
+
+    return () => {
+      window.removeEventListener("storage", sinkronSesi);
+    };
+  }, [muatChatPelamar]);
+
+  useEffect(() => {
+    if (!sudahLogin) return;
 
     const channel = supabase
       .channel("realtime-chat-pelamar")
@@ -69,74 +176,24 @@ export default function PelamarChatPage() {
         "postgres_changes",
         { event: "*", schema: "public", table: "pesan_chat" },
         () => {
-          muatChatPelamar(nama, email, false);
+          muatChatPelamar(namaPelamar, emailPelamar, false);
         }
       )
       .subscribe();
 
     const interval = setInterval(() => {
-      muatChatPelamar(nama, email, false);
+      muatChatPelamar(namaPelamar, emailPelamar, false);
     }, 3000);
 
     return () => {
       supabase.removeChannel(channel);
       clearInterval(interval);
     };
-  }, []);
-
-  async function muatChatPelamar(
-    nama: string,
-    email: string,
-    tampilkanLoading = false
-  ) {
-    if (tampilkanLoading) setLoading(true);
-
-    const [resLamaran, resPesan] = await Promise.all([
-      supabase
-        .from("lamaran")
-        .select("*, lowongan(id_lowongan, posisi, perusahaan(nama_perusahaan))")
-        .order("id_lamaran", { ascending: false }),
-      supabase.from("pesan_chat").select("*"),
-    ]);
-
-    const emClean = email.trim().toLowerCase();
-    const nmClean = nama.trim().toLowerCase();
-
-    const semuaLamaran = resLamaran.data || [];
-    const lamaranCocok = semuaLamaran.filter((l: any) => {
-      const emRow = String(l.email_pelamar || l.email || "").trim().toLowerCase();
-      const nmRow = String(l.nama_pelamar || "").trim().toLowerCase();
-      if (!emClean && !nmClean) return true;
-      return (emClean && emRow === emClean) || (nmClean && nmRow === nmClean);
-    });
-
-    const lamaranFinal = lamaranCocok.length > 0 ? lamaranCocok : semuaLamaran;
-
-    const semuaPesan = (resPesan.data || []).slice().sort((a: any, b: any) => {
-      const idA = Number(ambilIdChat(a) ?? 0);
-      const idB = Number(ambilIdChat(b) ?? 0);
-      if (idA && idB && idA !== idB) return idA - idB;
-      return (
-        new Date(ambilWaktuPesan(a) || 0).getTime() -
-        new Date(ambilWaktuPesan(b) || 0).getTime()
-      );
-    });
-
-    setLamaranList(lamaranFinal);
-    setPesanList(semuaPesan);
-
-    if (lamaranFinal.length > 0) {
-      setSelectedLowonganId((prev) => prev || String(lamaranFinal[0].id_lowongan));
-    } else if (semuaPesan.length > 0) {
-      setSelectedLowonganId(
-        (prev) => prev || String(semuaPesan[0].id_lowongan ?? "umum")
-      );
-    }
-
-    if (tampilkanLoading) setLoading(false);
-  }
+  }, [sudahLogin, namaPelamar, emailPelamar, muatChatPelamar]);
 
   const daftarRoom = (() => {
+    if (!sudahLogin) return [];
+
     const mapRoom = new Map<
       string,
       {
@@ -189,7 +246,7 @@ export default function PelamarChatPage() {
     null;
 
   const pesanRoomAktif = (() => {
-    if (!roomAktif) return [];
+    if (!sudahLogin || !roomAktif) return [];
 
     const keyAktif = String(roomAktif.id_lowongan ?? "umum");
     const dariDB = pesanList.filter((p) => {
@@ -236,7 +293,7 @@ export default function PelamarChatPage() {
 
   async function handleKirimPesan(e: React.FormEvent) {
     e.preventDefault();
-    if (!roomAktif || !pesanInput.trim() || mengirim) return;
+    if (!sudahLogin || !roomAktif || !pesanInput.trim() || mengirim) return;
 
     const teksKirim = pesanInput.trim();
     const pengirimNama =
@@ -283,19 +340,55 @@ export default function PelamarChatPage() {
     <div className="min-h-screen bg-slate-100 text-slate-800 pb-24">
       <main className="max-w-5xl mx-auto px-4 pt-6 space-y-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Chat HRD</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+            Chat HRD
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500">
             Percakapan langsung dengan HRD perusahaan terkait lamaranmu.
           </p>
         </div>
 
-        {loading ? (
+        {!sudahCekSesi ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+            Memeriksa sesi login...
+          </div>
+        ) : !sudahLogin ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10 text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto">
+              <Lock className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                Kamu belum masuk akun
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                Silakan masuk terlebih dahulu melalui halaman utama atau menu
+                Saya untuk melihat riwayat dan mengirim chat ke HRD.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Link
+                href="/"
+                className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition"
+              >
+                Kembali ke Lowongan
+              </Link>
+              <Link
+                href="/profile"
+                className="inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition"
+              >
+                Buka Menu Saya
+              </Link>
+            </div>
+          </div>
+        ) : loading ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
             Memuat percakapan...
           </div>
         ) : daftarRoom.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-            Belum ada percakapan lamaran. Silakan lamar posisi terlebih dahulu.
+            Belum ada percakapan lamaran untuk akun ini. Silakan lamar posisi
+            terlebih dahulu.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs min-h-[540px]">
